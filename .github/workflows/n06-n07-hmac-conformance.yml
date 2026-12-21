@@ -5,6 +5,7 @@ on:
     paths:
       - 'lib/soul-mesh/N06PeerAdapter.ts'
       - 'lib/soul-mesh/N06MeshHmacConformance.test.ts'
+      - 'scripts/ts-extension-loader.mjs'
       - '.github/workflows/n06-n07-hmac-conformance.yml'
 
 permissions:
@@ -20,4 +21,4 @@ jobs:
         with:
           node-version: 22
       - name: Run N06-N07 Go HMAC conformance tests
-        run: node --experimental-strip-types --test lib/soul-mesh/N06MeshHmacConformance.test.ts
+        run: node --experimental-transform-types --loader ./scripts/ts-extension-loader.mjs --test lib/soul-mesh/N06MeshHmacConformance.test.ts
