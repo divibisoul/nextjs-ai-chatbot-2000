@@ -317,3 +317,68 @@ test('N06 secondary peer client refuses Bearer-only production Mesh before netwo
     else Reflect.set(process.env, 'NODE_ENV', originalNodeEnv);
   }
 });
+
+test('N06 modern request signature matches the N07 Go canonicalWire golden vector', () => {
+  const nonce = 'modern-vector-nonce';
+  const message: SoulMeshMessage = {
+    protocol: 'soul-mesh/1',
+    contractVersion: '1.1.0',
+    id: 'modern-vector-1',
+    correlationId: 'modern-correlation',
+    source: 'N06',
+    target: 'N07',
+    kind: 'request',
+    capability: 'mesh.ping',
+    payload: {
+      z: '<tag>&',
+      a: { '10': 'ten', '2': 'two', line: '\\u2028' },
+      floatLarge: 1e6,
+      floatSmall: 1e-6,
+      floatNegative: -1e-5,
+    },
+    timestamp: 1790000000000,
+    transport: 'HTTP',
+    meta: { runtime: 'nextjs-ai-chatbot-2000', transport: 'HTTP', encoding: 'json', version: '1.1.0', nonce },
+    nonce,
+  };
+  assert.equal(
+    signN07Request(message, secret, nonce),
+    '3aa6fd6fa8923acfb1f1e6da41f4065b3301d87d0cf769bec4a8c094b97980b5',
+  );
+});
+
+test('N06 verifies the N07 Go legacy response with nested maps and Go HTML escaping', () => {
+  const request: SoulMeshMessage = {
+    protocol: 'soul-mesh/1',
+    contractVersion: '1.1.0',
+    id: 'request-vector',
+    correlationId: 'modern-correlation',
+    source: 'N06',
+    target: 'N07',
+    kind: 'request',
+    capability: 'mesh.ping',
+    payload: {},
+    timestamp: 1790000000000,
+  };
+  const response: SoulMeshMessage = {
+    protocol: 'soul-mesh/1',
+    contractVersion: '1.1.0',
+    id: 'legacy-vector-response',
+    correlationId: 'modern-correlation',
+    source: 'N07',
+    target: 'N06',
+    kind: 'response',
+    capability: 'mesh.ping',
+    payload: {
+      z: '<tag>&',
+      a: { '10': 'ten', '2': 'two', line: '\\u2028' },
+      floatLarge: 1e6,
+      floatSmall: 1e-6,
+      floatNegative: -1e-5,
+    },
+    timestamp: 1790000000000,
+    nonce: 'legacy-vector-nonce',
+    hmac: 'e1d4b6d9996f36622ab42e1db215cdbea4cad91a2e52b83f4e78c28c0fbacc52',
+  };
+  assert.equal(verifyN07LegacyResponse(request, response, secret, 1790000000000), true);
+});
