@@ -26,7 +26,7 @@ function sortGoMaps(value:unknown):unknown{
  if(Array.isArray(value))return value.map(sortGoMaps);
  if(value&&typeof value==='object'){
   const source=value as Record<string,unknown>;const sorted:Record<string,unknown>={};
-  for(const key of Object.keys(source).sort())sorted[key]=sortGoMaps(source[key]);
+  for(const key of Object.keys(source).filter(key=>source[key]!==undefined).sort())sorted[key]=sortGoMaps(source[key]);
   return sorted;
  }
  return value;
@@ -43,13 +43,13 @@ function canonicalGoValue(value:unknown):string{
  }
  if(typeof value==='number'){
   if(!Number.isFinite(value))throw new Error('N07_CANONICAL_NUMBER_INVALID');
-  return JSON.stringify(value);
+  return Object.is(value,-0)?'-0':JSON.stringify(value);
  }
  if(typeof value==='boolean')return value?'true':'false';
  if(Array.isArray(value))return `[${value.map(canonicalGoValue).join(',')}]`;
  if(typeof value==='object'){
   const record=value as Record<string,unknown>;
-  const keys=Object.keys(record).sort((left,right)=>Buffer.compare(Buffer.from(left,'utf8'),Buffer.from(right,'utf8')));
+  const keys=Object.keys(record).filter(key=>record[key]!==undefined).sort((left,right)=>Buffer.compare(Buffer.from(left,'utf8'),Buffer.from(right,'utf8')));
   return `{${keys.map(key=>`${canonicalGoValue(key)}:${canonicalGoValue(record[key])}`).join(',')}}`;
  }
  throw new Error('N07_CANONICAL_VALUE_UNSUPPORTED');
@@ -61,7 +61,7 @@ export function signN07Request(message:SoulMeshMessage,secret:string,nonce:strin
  const unsigned:ReadonlyArray<readonly [string,unknown]>=[
   ['protocol',message.protocol],['contractVersion',message.contractVersion],['id',message.id],
   ['correlationId',message.correlationId],['source',message.source],['target',message.target],
-  ['kind',message.kind],['capability',message.capability??''],['payload',sortGoMaps(message.payload)],
+  ['kind',message.kind],['capability',message.capability?.trim()??''],['payload',sortGoMaps(message.payload)],
   ['timestamp',message.timestamp],['transport',message.meta?.transport??null],['meta',sortGoMaps(message.meta??null)],['nonce',nonce],
  ];
  return createHmac('sha256',secret).update(canonicalGoStruct(unsigned),'utf8').digest('hex');
