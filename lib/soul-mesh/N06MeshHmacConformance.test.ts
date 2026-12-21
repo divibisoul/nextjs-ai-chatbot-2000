@@ -331,7 +331,7 @@ test('N06 modern request signature matches the N07 Go canonicalWire golden vecto
     capability: 'mesh.ping',
     payload: {
       z: '<tag>&',
-      a: { '10': 'ten', '2': 'two', line: '\\u2028' },
+      a: { '10': 'ten', '2': 'two', line: '\u2028' },
       floatLarge: 1e6,
       floatSmall: 1e-6,
       floatNegative: -1e-5,
@@ -371,7 +371,7 @@ test('N06 verifies the N07 Go legacy response with nested maps and Go HTML escap
     capability: 'mesh.ping',
     payload: {
       z: '<tag>&',
-      a: { '10': 'ten', '2': 'two', line: '\\u2028' },
+      a: { '10': 'ten', '2': 'two', line: '\u2028' },
       floatLarge: 1e6,
       floatSmall: 1e-6,
       floatNegative: -1e-5,
