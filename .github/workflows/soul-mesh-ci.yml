@@ -39,7 +39,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: divibisoul/Orquestrador-
-          ref: c4582f178a6bc82ad7a7a2ebbe4332cd7982439d
+          ref: 0aa1e7a594a3f02c990e3049768e4f15f98f62ef
           path: .integration/n07
       - name: Set up Go for pinned N07 runtime
         uses: actions/setup-go@v5
