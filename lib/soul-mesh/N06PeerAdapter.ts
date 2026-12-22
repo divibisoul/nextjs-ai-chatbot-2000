@@ -150,7 +150,8 @@ export async function sendFromN06(
    }
    if(body.correlationId!==attemptMessage.correlationId||body.source!==target||body.target!=='N06')throw new Error('N06_MESH_RESPONSE_INVALID');
    if(!response.ok){
-    const statusError=new Error(`N06_MESH_HTTP_${response.status}`);last=statusError;
+    const remotePayload=body?.payload&&typeof body.payload==='object'?JSON.stringify(body.payload):String(body?.payload??'');
+    const statusError=new Error(`N06_MESH_HTTP_${response.status}${remotePayload?` ${remotePayload.slice(0,1000)}`:''}`);last=statusError;
     if(attempt<retries&&retryableFailure(statusError)){await new Promise(r=>setTimeout(r,150*(2**attempt)));continue;}
     throw statusError;
    }
