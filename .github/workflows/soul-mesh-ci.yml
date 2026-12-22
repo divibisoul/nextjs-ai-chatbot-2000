@@ -5,6 +5,11 @@ concurrency:
   cancel-in-progress: true
 
 on:
+  pull_request:
+    paths:
+      - 'lib/soul-mesh/N06PeerAdapter.ts'
+      - 'scripts/n06-n07-live-e2e.mjs'
+      - '.github/workflows/soul-mesh-ci.yml'
   workflow_dispatch:
 
 permissions:
@@ -30,11 +35,11 @@ jobs:
           cache: pnpm
       - name: Verify immutable lockfile
         run: pnpm install --frozen-lockfile --ignore-scripts
-      - name: Checkout pinned N07 runtime for real-process Mesh E2E
+      - name: Checkout exact N07 main runtime for real-process Mesh E2E
         uses: actions/checkout@v4
         with:
           repository: divibisoul/Orquestrador-
-          ref: 1b125cf19b5baafd7959b88f3cb90abd201a3d44
+          ref: c4582f178a6bc82ad7a7a2ebbe4332cd7982439d
           path: .integration/n07
       - name: Set up Go for pinned N07 runtime
         uses: actions/setup-go@v5
@@ -66,7 +71,7 @@ jobs:
           cat /tmp/soul-n07.log
           echo "N07 did not become healthy within 60 seconds"
           exit 1
-      - name: N06 to N07 real-process bidirectional-contract E2E
+      - name: N06 to N07 real-process authenticated native-capability E2E
         env:
           SOUL_MESH_N07_URL: http://127.0.0.1:18080
           SOUL_MESH_HMAC_SECRET: ${{ env.SOUL_MESH_HMAC_SECRET }}
