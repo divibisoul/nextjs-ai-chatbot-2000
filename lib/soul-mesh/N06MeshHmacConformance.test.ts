@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { signSoulMeshMessage, verifySoulMeshMessage, signSoulMeshResponse, verifySoulMeshResponse } from './SoulMeshHmac';
+import { canonicalModernMeshRequest, signSoulMeshMessage, verifySoulMeshMessage, signSoulMeshResponse, verifySoulMeshResponse } from './SoulMeshHmac';
 import type { SoulMeshMessage } from './SoulMeshProtocol';
 import { createHmac } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -101,21 +101,7 @@ test('N05 metadata transport canonicalization is accepted by N06', () => {
   const nonce = 'n05-shared-canonical-request-nonce';
   // Independent copy of N05's stable canonical field order; this intentionally
   // omits a top-level transport and obtains HTTP from meta.transport.
-  const n05Canonical = JSON.stringify({
-    protocol: message.protocol,
-    contractVersion: message.contractVersion,
-    id: message.id,
-    correlationId: message.correlationId,
-    source: message.source,
-    target: message.target,
-    kind: message.kind,
-    capability: message.capability ?? null,
-    payload: message.payload,
-    timestamp: message.timestamp,
-    transport: message.meta?.transport,
-    meta: message.meta ?? null,
-    nonce,
-  });
+  const n05Canonical = canonicalModernMeshRequest(message, nonce);
   const n05Signature = createHmac('sha256', secret).update(n05Canonical, 'utf8').digest('hex');
   assert.equal(verifySoulMeshMessage(message, secret, nonce, n05Signature), true);
 });
@@ -157,21 +143,7 @@ test('N06 verifies a canonical N05 HTTP response with metadata-only transport', 
       traceId: input.correlationId,
     },
   };
-  const n05Canonical = JSON.stringify({
-    protocol: response.protocol,
-    contractVersion: response.contractVersion,
-    id: response.id,
-    correlationId: response.correlationId,
-    source: response.source,
-    target: response.target,
-    kind: response.kind,
-    capability: response.capability ?? null,
-    payload: response.payload,
-    timestamp: response.timestamp,
-    transport: response.meta?.transport,
-    meta: response.meta ?? null,
-    nonce,
-  });
+  const n05Canonical = canonicalModernMeshRequest(response, nonce);
   const hmac = createHmac('sha256', secret).update(n05Canonical, 'utf8').digest('hex');
   assert.equal(verifySoulMeshResponse(input, { ...response, hmac }, secret), true);
 });
