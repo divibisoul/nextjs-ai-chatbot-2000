@@ -36,11 +36,27 @@ assert.equal(description?.nucleus, 'N07', 'N07 capability discovery must reach t
 assert.ok(Array.isArray(description?.operations), 'N07 must expose the live engine operation registry');
 assert.ok(Array.isArray(description?.transports) && description.transports.includes('HTTP'));
 
+const neuralOperation = 'neural.forward@1.0.0';
+assert.ok(description.operations.includes(neuralOperation), 'N07 must advertise the native neural capability before execution');
+const neuralResult = await sendFromN06(
+  'N07',
+  neuralOperation,
+  [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8],
+  5000,
+  randomUUID(),
+  operationId,
+  0,
+);
+assert.ok(Array.isArray(neuralResult), 'N07 native neural execution must return a numeric vector');
+assert.ok(neuralResult.length > 0 && neuralResult.every(Number.isFinite), 'N07 native neural execution must return finite numeric output');
+
 console.log('N06_N07_REAL_PROCESS_E2E_PASS', JSON.stringify({
   transport: 'HTTP',
   requestAuthentication: 'HMAC-SHA256',
   responseAuthentication: 'N07-Go-legacy-HMAC-verified',
   ping: ping?.nucleus,
   describe: description?.nucleus,
+  nativeCapability: neuralOperation,
+  nativeOutputDimensions: neuralResult.length,
   operationId,
 }));
