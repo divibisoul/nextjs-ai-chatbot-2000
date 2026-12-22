@@ -56,7 +56,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: divibisoul/nextjs-ai-chatbot
-          ref: 0fdfe89b834de896d3086dfcf385992225b2f91f
+          ref: 7801c5e40a03bdbe1cab4948f5c47d2cbcc422f1
           path: .integration/n05
           fetch-depth: 1
           submodules: false
