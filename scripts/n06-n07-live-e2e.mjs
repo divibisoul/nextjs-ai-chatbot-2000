@@ -49,6 +49,19 @@ assert.equal(ping?.ok, true, 'N07 must acknowledge a real authenticated Mesh pin
 assert.equal(ping?.nucleus, 'N07', 'N07 must identify itself in the actual response');
 assert.equal(ping?.contractVersion, '1.1.0', 'N07 must answer with the canonical contract version');
 
+const health = await sendFromN06(
+  'N07',
+  'mesh.health',
+  { probe: 'n06-n07-signed-health' },
+  5000,
+  randomUUID(),
+  operationId,
+  0,
+);
+assert.equal(health?.ok, true, 'N07 must answer an authenticated mesh.health request');
+assert.equal(health?.nucleus, 'N07', 'N07 health must identify its own nucleus');
+assert.equal(health?.status, 'online', 'N07 health must report the live runtime as online');
+
 const description = await sendFromN06(
   'N07',
   'mesh.describe',
@@ -81,6 +94,7 @@ console.log('N06_N07_REAL_PROCESS_E2E_PASS', JSON.stringify({
   requestAuthentication: 'HMAC-SHA256',
   responseAuthentication: 'N07-Go-legacy-HMAC-verified',
   ping: ping?.nucleus,
+  health: health?.status,
   describe: description?.nucleus,
   nativeCapability: neuralOperation,
   nativeOutputDimensions: neuralResult.values.length,
