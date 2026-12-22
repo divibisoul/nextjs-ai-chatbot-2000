@@ -148,6 +148,46 @@ test('N06 verifies a canonical N05 HTTP response with metadata-only transport', 
   assert.equal(verifySoulMeshResponse(input, { ...response, hmac }, secret), true);
 });
 
+test('N06 modern request and response signatures match the independent Go canonical peer signer', () => {
+  const nonce = 'n06-modern-go-canonical-nonce';
+  const message: SoulMeshMessage = {
+    protocol: 'soul-mesh/1',
+    contractVersion: '1.1.0',
+    id: 'n06-modern-go-canonical',
+    correlationId: 'n06-modern-go-correlation',
+    source: 'N06',
+    target: 'N05',
+    kind: 'request',
+    capability: 'mesh.ping',
+    payload: {
+      z: '<tag>&',
+      a: { '10': 'ten', '2': 'two', line: '\u2028' },
+      floatLarge: 1e6,
+      floatSmall: 1e-6,
+      floatNegative: -1e-5,
+    },
+    timestamp: 1790000000000,
+    transport: 'REALTIME',
+    meta: {
+      runtime: 'nextjs-ai-chatbot-2000',
+      transport: 'HTTP',
+      encoding: 'json',
+      version: '1.1.0',
+      traceId: 'n06-modern-go-correlation',
+    },
+  };
+  assert.equal(
+    signSoulMeshMessage(message, secret, nonce),
+    signN07Request(message, secret, nonce),
+  );
+
+  const signedResponse = signSoulMeshResponse(message, { ok: true }, 'response', secret);
+  assert.equal(
+    signedResponse.hmac,
+    signN07Request(signedResponse.message, secret, signedResponse.nonce),
+  );
+});
+
 test('N06 secondary peer client signer preserves Go lexicographic ordering for numeric-looking map keys', () => {
   const message: SoulMeshMessage = {
     protocol: 'soul-mesh/1',
