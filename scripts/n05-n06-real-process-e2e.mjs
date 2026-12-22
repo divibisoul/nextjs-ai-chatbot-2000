@@ -212,7 +212,9 @@ try {
     "const correlation = 'n05-n06-real-process-' + randomUUID();",
     "const r = await sendFromN06('N05', 'mesh.ping', { probe: 'N05_N06_REAL_PROCESS_PAIR' }, 5000, correlation, correlation, 0);",
     "if (!r || r.ok !== true || r.nucleus !== 'N05') throw new Error('N06_TO_N05_CONTRACT_OR_HMAC_FAILED: ' + JSON.stringify(r));",
-    "console.log('N06_TO_N05_REAL_PROCESS_E2E_PASS ' + JSON.stringify({source:'N06',target:'N05',capability:'mesh.ping',transport:'HTTP',requestAuthentication:'HMAC-SHA256',responseAuthentication:'HMAC-SHA256',payload:r}));",
+    "const health = await sendFromN06('N05', 'mesh.health', { probe: 'N05_N06_SIGNED_HEALTH' }, 5000, correlation, correlation, 0);",
+    "if (!health || health.ok !== true || health.nucleus !== 'N05' || health.status !== 'online') throw new Error('N06_TO_N05_SIGNED_HEALTH_FAILED: ' + JSON.stringify(health));",
+    "console.log('N06_TO_N05_REAL_PROCESS_E2E_PASS ' + JSON.stringify({source:'N06',target:'N05',capability:'mesh.ping+mesh.health',transport:'HTTP',requestAuthentication:'HMAC-SHA256',responseAuthentication:'HMAC-SHA256',payload:r,health}));",
   ].join('\n');
   const n06Evidence = await runClient('N06 peer client → N05 actual Next.js runtime', n06Root, n06Driver);
   if (!n06Evidence.includes('N06_TO_N05_REAL_PROCESS_E2E_PASS')) {
