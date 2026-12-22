@@ -62,7 +62,7 @@ jobs:
           submodules: false
           persist-credentials: false
       - name: Verify exact N05 candidate
-        run: test "$(git -C .integration/n05 rev-parse HEAD)" = "0fdfe89b834de896d3086dfcf385992225b2f91f"
+        run: test "$(git -C .integration/n05 rev-parse HEAD)" = "7801c5e40a03bdbe1cab4948f5c47d2cbcc422f1"
       - name: Install N05 dependencies
         working-directory: .integration/n05
         run: pnpm install --frozen-lockfile --ignore-scripts
