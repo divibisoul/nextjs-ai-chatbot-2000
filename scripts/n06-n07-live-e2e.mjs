@@ -6,6 +6,7 @@ import * as protocolModule from '../lib/soul-mesh/SoulMeshProtocol.ts';
 const adapter = adapterModule.default ?? adapterModule;
 const { sendFromN06, createN06Request, signN07Request } = adapter;
 const hmac = hmacModule.default ?? hmacModule;
+const protocol = protocolModule.default ?? protocolModule;
 const { createSoulMeshNonce } = hmac;
 if (typeof sendFromN06 !== 'function') throw new Error('N06_ADAPTER_EXPORT_NOT_FOUND');
 
@@ -32,7 +33,7 @@ const diagnosticResponse = await fetch(`${normalizedEndpoint}/api/soul-mesh`, {
   signal: AbortSignal.timeout(5000),
 });
 const diagnosticBody = await diagnosticResponse.json().catch(() => null);
-if (diagnosticBody?.protocol !== protocolModule.SOUL_MESH_PROTOCOL) {
+if (diagnosticBody?.protocol !== protocol.SOUL_MESH_PROTOCOL) {
   throw new Error(`N07_WIRE_RESPONSE_PROTOCOL_MISMATCH status=${diagnosticResponse.status} body=${JSON.stringify(diagnosticBody)}`);
 }
 const ping = await sendFromN06(
