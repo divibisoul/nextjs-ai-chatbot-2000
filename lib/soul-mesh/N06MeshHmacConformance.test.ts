@@ -4,7 +4,7 @@ import { canonicalModernMeshRequest, signSoulMeshMessage, verifySoulMeshMessage,
 import type { SoulMeshMessage } from './SoulMeshProtocol';
 import { createHmac } from 'node:crypto';
 import { createServer } from 'node:http';
-import { signN07Request, verifyN07LegacyResponse } from './N06PeerAdapter';
+import { signN07Request, verifyN07LegacyResponse, signLegacyPeerRequest, verifyLegacyPeerResponse } from './N06PeerAdapter';
 
 const secret = '01234567890123456789012345678901';
 
@@ -81,6 +81,69 @@ test('N06 verifies the canonical Go/N07 legacy HMAC response envelope', () => {
   assert.equal(verifyN07LegacyResponse(request, { ...response, correlationId: 'other-correlation' }, secret), false);
 });
 
+
+test('N06 legacy request signer matches the canonical JSON contract used by N01-N04', () => {
+  for (const peer of ['N01','N02','N03','N04'] as const) {
+    const base = request();
+    const nonce = 'n06-legacy-request-' + peer.toLowerCase();
+    const message: SoulMeshMessage = {
+      ...base,
+      target: peer,
+      nonce,
+      meta: { ...base.meta, nonce },
+    };
+    const unsigned = {
+      protocol: message.protocol,
+      contractVersion: message.contractVersion,
+      id: message.id,
+      correlationId: message.correlationId,
+      source: message.source,
+      target: message.target,
+      kind: message.kind,
+      capability: message.capability ?? null,
+      payload: message.payload,
+      timestamp: message.timestamp,
+      transport: message.meta?.transport,
+      meta: message.meta ?? null,
+      nonce,
+    };
+    const expected = createHmac('sha256', secret).update(JSON.stringify(unsigned), 'utf8').digest('hex');
+    assert.equal(signLegacyPeerRequest(message, secret, nonce), expected, peer);
+  }
+});
+
+test('N06 verifies legacy response HMACs from N01-N04 and rejects identity or payload mutation', () => {
+  for (const peer of ['N01','N02','N03','N04'] as const) {
+    const input: SoulMeshMessage = { ...request(), target: peer };
+    const nonce = 'legacy-response-' + peer.toLowerCase();
+    const response: SoulMeshMessage = {
+      ...input,
+      id: peer.toLowerCase() + '-legacy-response',
+      source: peer,
+      target: 'N06',
+      kind: 'response',
+      payload: { ok: true, nucleus: peer },
+      timestamp: Date.now(),
+      nonce,
+    };
+    const unsigned = {
+      version: '1.0',
+      contractVersion: response.contractVersion,
+      messageId: response.id,
+      source: response.source,
+      target: response.target,
+      timestamp: response.timestamp,
+      nonce,
+      correlationId: response.correlationId,
+      type: 'TASK_RESULT',
+      payload: { capability: response.capability ?? '', payload: response.payload ?? {} },
+    };
+    response.hmac = createHmac('sha256', secret).update(JSON.stringify(unsigned), 'utf8').digest('hex');
+    assert.equal(verifyLegacyPeerResponse(input, response, secret), true, peer);
+    assert.equal(verifyLegacyPeerResponse(input, { ...response, payload: { ok: false } }, secret), false, peer + ' payload mutation');
+    assert.equal(verifyLegacyPeerResponse(input, { ...response, source: 'N07' }, secret), false, peer + ' source mutation');
+  }
+});
 
 test('N05 metadata transport canonicalization is accepted by N06', () => {
   const message: SoulMeshMessage = {
