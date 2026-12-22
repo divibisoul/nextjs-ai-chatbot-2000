@@ -19,7 +19,8 @@ const diagnosticNonce = createSoulMeshNonce();
 const diagnosticMessage = createN06Request('N07', 'mesh.ping', { probe: 'n06-n07-wire-diagnostic' }, randomUUID());
 diagnosticMessage.nonce = diagnosticNonce;
 diagnosticMessage.meta = { ...diagnosticMessage.meta, nonce: diagnosticNonce };
-const diagnosticResponse = await fetch(`${endpoint.replace(/\\/$/, '')}/api/soul-mesh`, {
+const normalizedEndpoint = endpoint.endsWith('/') ? endpoint.slice(0, -1) : endpoint;
+const diagnosticResponse = await fetch(`${normalizedEndpoint}/api/soul-mesh`, {
   method: 'POST',
   headers: {
     'content-type': 'application/json',
