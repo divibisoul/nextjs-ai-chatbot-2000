@@ -3,8 +3,8 @@ import { randomUUID } from 'node:crypto';
 import adapterModule from '../lib/soul-mesh/N06PeerAdapter.ts';
 import * as hmacModule from '../lib/soul-mesh/SoulMeshHmac.ts';
 import * as protocolModule from '../lib/soul-mesh/SoulMeshProtocol.ts';
-const { sendFromN06 } = adapterModule.default ?? adapterModule;
-const { createN06Request, signN07Request } = adapterModule;
+const adapter = adapterModule.default ?? adapterModule;
+const { sendFromN06, createN06Request, signN07Request } = adapter;
 const { createSoulMeshNonce } = hmacModule;
 if (typeof sendFromN06 !== 'function') throw new Error('N06_ADAPTER_EXPORT_NOT_FOUND');
 
