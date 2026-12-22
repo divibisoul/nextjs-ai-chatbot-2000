@@ -46,6 +46,9 @@ jobs:
         with:
           go-version-file: .integration/n07/go.mod
           cache-dependency-path: .integration/n07/go.sum
+      - name: Run N07 versioned local capability regression tests
+        working-directory: .integration/n07
+        run: go test ./mesh
       - name: Build actual N07 service
         working-directory: .integration/n07
         run: go build -o /tmp/soul-n07 ./cmd/nexus
