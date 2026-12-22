@@ -79,6 +79,37 @@ export function verifyN07LegacyResponse(request:SoulMeshMessage,response:SoulMes
  ];
  const expected=createHmac('sha256',secret).update(canonicalGoStruct(unsigned),'utf8').digest();const actual=Buffer.from(signature,'hex');return actual.length===expected.length&&timingSafeEqual(actual,expected);
 }
+export function signLegacyPeerRequest(message:SoulMeshMessage,secret:string,nonce:string):string{
+ if(!secret||Buffer.byteLength(secret,'utf8')<32)throw new Error('SOUL_MESH_HMAC_SECRET_TOO_SHORT');
+ if(!nonce)throw new Error('SOUL_MESH_NONCE_REQUIRED');
+ const unsigned={
+  protocol:message.protocol,contractVersion:message.contractVersion,id:message.id,
+  correlationId:message.correlationId,source:message.source,target:message.target,
+  kind:message.kind,capability:message.capability??null,payload:message.payload,
+  timestamp:message.timestamp,transport:message.meta?.transport,meta:message.meta??null,nonce,
+ };
+ return createHmac('sha256',secret).update(JSON.stringify(unsigned),'utf8').digest('hex');
+}
+export function verifyLegacyPeerResponse(request:SoulMeshMessage,response:SoulMeshMessage,secret:string,now=Date.now()):boolean{
+ const peer=request.target;
+ if(!['N01','N02','N03','N04'].includes(peer))return false;
+ const nonce=String(response.nonce??response.meta?.nonce??'').trim();
+ const signature=String(response.hmac??'').trim();
+ if(!secret||Buffer.byteLength(secret,'utf8')<32||!nonce||!/^[0-9a-f]{64}$/i.test(signature)
+  ||!Number.isFinite(response.timestamp)||Math.abs(now-response.timestamp)>30000)return false;
+ if(response.protocol!==request.protocol||response.contractVersion!==request.contractVersion
+  ||response.source!==peer||response.target!==request.source||request.source!=='N06'
+  ||response.correlationId!==request.correlationId||(response.kind!=='response'&&response.kind!=='error'))return false;
+ const unsigned={
+  version:'1.0',contractVersion:response.contractVersion,messageId:response.id,
+  source:response.source,target:response.target,timestamp:response.timestamp,nonce,
+  correlationId:response.correlationId,type:response.kind==='error'?'ERROR':'TASK_RESULT',
+  payload:{capability:response.capability??request.capability??'',payload:response.payload??{}},
+ };
+ const expected=createHmac('sha256',secret).update(JSON.stringify(unsigned),'utf8').digest();
+ const actual=Buffer.from(signature,'hex');
+ return actual.length===expected.length&&timingSafeEqual(actual,expected);
+}
 export function getN06Peers(){return ACTIVE_PEERS.map(id=>({id,url:process.env[ENV[id]]?.trim().replace(/\/$/,'')??''}));}
 export function getN06StructuralPeers(){return STRUCTURAL_PEERS.map(id=>({id,url:process.env[ENV[id]]?.trim().replace(/\/$/,'')??''}));}
 export function createN06Request(target:N06Peer,capability:string,payload:unknown,correlationId:string=crypto.randomUUID(),traceId:string=correlationId):SoulMeshMessage{return createSoulMeshMessage({source:'N06',target,kind:'request',capability,payload,correlationId,transport:'HTTP',meta:{runtime:'nextjs-ai-chatbot-2000',transport:'HTTP',encoding:'json',version:'1.1.0',traceId}});}
@@ -104,7 +135,7 @@ export async function sendFromN06(
   const headers:Record<string,string>={'content-type':'application/json',accept:'application/json','x-soul-correlation-id':attemptMessage.correlationId,'x-soul-trace-id':traceId};
   const bearerToken=(process.env.SOUL_MESH_TOKEN??'').trim();
   if(bearerToken)headers.authorization=`Bearer ${bearerToken}`;
-  if(secret){headers['x-soul-mesh-nonce']=nonce;headers['x-soul-mesh-hmac']=target==='N07'?signN07Request(attemptMessage,secret,nonce):signSoulMeshMessage(attemptMessage,secret,nonce);}
+  if(secret){headers['x-soul-mesh-nonce']=nonce;headers['x-soul-mesh-hmac']=target==='N07'?signN07Request(attemptMessage,secret,nonce):target==='N05'?signSoulMeshMessage(attemptMessage,secret,nonce):signLegacyPeerRequest(attemptMessage,secret,nonce);}
   const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),timeout(timeoutMs));
   try{
    const endpoint=peer.url.endsWith('/api/soul-mesh')?peer.url:`${peer.url}/api/soul-mesh`;
@@ -114,7 +145,7 @@ export async function sendFromN06(
    validateSoulMeshMessage(raw);
    const body=raw as SoulMeshMessage;
    if(secret){
-    const authenticated=target==='N07'?verifyN07LegacyResponse(attemptMessage,body,secret):verifySoulMeshResponse(attemptMessage,body,secret);
+    const authenticated=target==='N07'?verifyN07LegacyResponse(attemptMessage,body,secret):target==='N05'?verifySoulMeshResponse(attemptMessage,body,secret):verifyLegacyPeerResponse(attemptMessage,body,secret);
     if(!authenticated)throw new Error(target==='N07'?'N06_N07_LEGACY_RESPONSE_HMAC_INVALID':'N06_MESH_RESPONSE_HMAC_INVALID');
    }
    if(body.correlationId!==attemptMessage.correlationId||body.source!==target||body.target!=='N06')throw new Error('N06_MESH_RESPONSE_INVALID');
