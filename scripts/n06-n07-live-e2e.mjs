@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import adapterModule from '../lib/soul-mesh/N06PeerAdapter.ts';
+import * as hmacModule from '../lib/soul-mesh/SoulMeshHmac.ts';
+import * as protocolModule from '../lib/soul-mesh/SoulMeshProtocol.ts';
 const { sendFromN06 } = adapterModule.default ?? adapterModule;
+const { createN06Request, signN07Request } = adapterModule;
+const { createSoulMeshNonce } = hmacModule;
 if (typeof sendFromN06 !== 'function') throw new Error('N06_ADAPTER_EXPORT_NOT_FOUND');
 
 const endpoint = process.env.SOUL_MESH_N07_URL?.trim();
@@ -10,6 +14,25 @@ if (!endpoint) throw new Error('SOUL_MESH_N07_URL_REQUIRED');
 if (!secret || Buffer.byteLength(secret, 'utf8') < 32) throw new Error('SOUL_MESH_HMAC_SECRET_TOO_SHORT');
 
 const operationId = randomUUID();
+// Capture the exact live wire response before adapter validation so protocol-shape failures are diagnosable.
+const diagnosticNonce = createSoulMeshNonce();
+const diagnosticMessage = createN06Request('N07', 'mesh.ping', { probe: 'n06-n07-wire-diagnostic' }, randomUUID());
+diagnosticMessage.nonce = diagnosticNonce;
+diagnosticMessage.meta = { ...diagnosticMessage.meta, nonce: diagnosticNonce };
+const diagnosticResponse = await fetch(`${endpoint.replace(/\\/$/, '')}/api/soul-mesh`, {
+  method: 'POST',
+  headers: {
+    'content-type': 'application/json',
+    'x-soul-mesh-nonce': diagnosticNonce,
+    'x-soul-mesh-hmac': signN07Request(diagnosticMessage, secret, diagnosticNonce),
+  },
+  body: JSON.stringify(diagnosticMessage),
+  signal: AbortSignal.timeout(5000),
+});
+const diagnosticBody = await diagnosticResponse.json().catch(() => null);
+if (diagnosticBody?.protocol !== protocolModule.SOUL_MESH_PROTOCOL) {
+  throw new Error(`N07_WIRE_RESPONSE_PROTOCOL_MISMATCH status=${diagnosticResponse.status} body=${JSON.stringify(diagnosticBody)}`);
+}
 const ping = await sendFromN06(
   'N07',
   'mesh.ping',
