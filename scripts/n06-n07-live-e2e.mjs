@@ -41,14 +41,14 @@ assert.ok(description.operations.includes(neuralOperation), 'N07 must advertise 
 const neuralResult = await sendFromN06(
   'N07',
   neuralOperation,
-  [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8],
+  { values: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8] },
   5000,
   randomUUID(),
   operationId,
   0,
 );
-assert.ok(Array.isArray(neuralResult), 'N07 native neural execution must return a numeric vector');
-assert.ok(neuralResult.length > 0 && neuralResult.every(Number.isFinite), 'N07 native neural execution must return finite numeric output');
+assert.ok(Array.isArray(neuralResult?.values), 'N07 native neural execution must return a numeric vector in payload.values');
+assert.ok(neuralResult.values.length > 0 && neuralResult.values.every(Number.isFinite), 'N07 native neural execution must return finite numeric output');
 
 console.log('N06_N07_REAL_PROCESS_E2E_PASS', JSON.stringify({
   transport: 'HTTP',
@@ -57,6 +57,6 @@ console.log('N06_N07_REAL_PROCESS_E2E_PASS', JSON.stringify({
   ping: ping?.nucleus,
   describe: description?.nucleus,
   nativeCapability: neuralOperation,
-  nativeOutputDimensions: neuralResult.length,
+  nativeOutputDimensions: neuralResult.values.length,
   operationId,
 }));
