@@ -7,24 +7,74 @@ import type { SoulMeshMessage } from './SoulMeshProtocol';
 
 const MAX_CLOCK_SKEW_MS = 30_000;
 
+const encoder = new TextEncoder();
+
+function compareUtf8(left: string, right: string): number {
+  const a = encoder.encode(left);
+  const b = encoder.encode(right);
+  const length = Math.min(a.length, b.length);
+  for (let index = 0; index < length; index += 1) {
+    if (a[index] !== b[index]) return a[index] - b[index];
+  }
+  return a.length - b.length;
+}
+
+function canonicalGoString(value: string): string {
+  const encoded = JSON.stringify(value);
+  if (encoded === undefined) throw new Error('N06_GO_JSON_STRING_INVALID');
+  return encoded
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
+function canonicalGoValue(value: unknown): string {
+  if (value === null || value === undefined) return 'null';
+  if (typeof value === 'string') return canonicalGoString(value);
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw new Error('N06_GO_JSON_NUMBER_INVALID');
+    return Object.is(value, -0) ? '-0' : JSON.stringify(value);
+  }
+  if (typeof value === 'boolean') return value ? 'true' : 'false';
+  if (Array.isArray(value)) {
+    return `[${value.map(item => item === undefined ? 'null' : canonicalGoValue(item)).join(',')}]`;
+  }
+  if (typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    const keys = Object.keys(record)
+      .filter(key => record[key] !== undefined)
+      .sort(compareUtf8);
+    return `{${keys.map(key => `${canonicalGoString(key)}:${canonicalGoValue(record[key])}`).join(',')}}`;
+  }
+  throw new Error('N06_GO_JSON_VALUE_UNSUPPORTED');
+}
+
+export function canonicalModernMeshRequest(message: SoulMeshMessage, nonce: string): string {
+  if (!Number.isSafeInteger(message.timestamp)) throw new Error('N06_GO_INT64_OUT_OF_RANGE');
+  const fields: ReadonlyArray<readonly [string, unknown]> = [
+    ['protocol', message.protocol],
+    ['contractVersion', message.contractVersion],
+    ['id', message.id],
+    ['correlationId', message.correlationId],
+    ['source', message.source],
+    ['target', message.target],
+    ['kind', message.kind],
+    ['capability', message.capability?.trim() ?? ''],
+    ['payload', message.payload],
+    ['timestamp', message.timestamp],
+    ['transport', message.meta?.transport ?? null],
+    ['meta', message.meta ?? null],
+    ['nonce', nonce],
+  ];
+  return `{${fields.map(([key, value]) => key === 'timestamp'
+    ? `${canonicalGoString(key)}:${String(value)}`
+    : `${canonicalGoString(key)}:${canonicalGoValue(value)}`).join(',')}}`;
+}
+
 function canonicalize(message: SoulMeshMessage, nonce: string): string {
-  return JSON.stringify({
-    protocol: message.protocol,
-    contractVersion: message.contractVersion,
-    id: message.id,
-    correlationId: message.correlationId,
-    source: message.source,
-    target: message.target,
-    kind: message.kind,
-    capability: message.capability ?? null,
-    payload: message.payload,
-    timestamp: message.timestamp,
-    // N05 signs the shared `transport` canonical field from metadata. Retain
-    // that same field here; removing it breaks N05↔N06 HMAC interoperability.
-    transport: message.meta?.transport,
-    meta: message.meta ?? null,
-    nonce,
-  });
+  return canonicalModernMeshRequest(message, nonce);
 }
 
 export function createSoulMeshNonce(): string {

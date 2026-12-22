@@ -5,6 +5,11 @@ concurrency:
   cancel-in-progress: true
 
 on:
+  pull_request:
+    paths:
+      - 'lib/soul-mesh/N06PeerAdapter.ts'
+      - 'scripts/n06-n07-live-e2e.mjs'
+      - '.github/workflows/soul-mesh-ci.yml'
   workflow_dispatch:
 
 permissions:
@@ -18,34 +23,65 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
       - name: Validate pinned provider gitlinks
         run: |
           test "$(git ls-tree HEAD integrations/soul-upstream/metagpt | awk '{print $3}')" = "11cdf466d042aece04fc6cfd13b28e1a70341b1f"
+
       - uses: pnpm/action-setup@v4
         with:
           version: 9.12.3
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
+
       - name: Verify immutable lockfile
         run: pnpm install --frozen-lockfile --ignore-scripts
-      - name: Checkout pinned N07 runtime for real-process Mesh E2E
+
+      - name: Checkout exact N07 candidate runtime for real-process Mesh E2E
         uses: actions/checkout@v4
         with:
           repository: divibisoul/Orquestrador-
-          ref: 1b125cf19b5baafd7959b88f3cb90abd201a3d44
+          ref: a130b487b73ca42da2e3a03579edaabac4eceaaf
           path: .integration/n07
+
       - name: Set up Go for pinned N07 runtime
         uses: actions/setup-go@v5
         with:
           go-version-file: .integration/n07/go.mod
           cache-dependency-path: .integration/n07/go.sum
+
+      - name: Install pinned actionlint
+        run: |
+          curl -fsSL https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz -o /tmp/actionlint.tar.gz
+          tar -xzf /tmp/actionlint.tar.gz -C /tmp actionlint
+          chmod +x /tmp/actionlint
+
+      - name: Lint N07 candidate commissioning and publish workflows
+        working-directory: .integration/n07
+        run: /tmp/actionlint -shellcheck=none .github/workflows/n07-e2e-commissioning.yml .github/workflows/n07-container-publish.yml
+
+      - name: Run N07 versioned local capability regression tests
+        working-directory: .integration/n07
+        run: go test ./mesh
+
+      - name: Compile N07 staging integration tests without contacting peers
+        working-directory: .integration/n07
+        run: go test -tags integration ./mesh -run '^$' -count=1
+
       - name: Build actual N07 service
         working-directory: .integration/n07
         run: go build -o /tmp/soul-n07 ./cmd/nexus
-      - name: Generate ephemeral HMAC secret for process-pair test
-        run: echo "SOUL_MESH_HMAC_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+
+      - name: Generate and mask ephemeral HMAC secret for process-pair test
+        shell: bash
+        run: |
+          secret="$(openssl rand -hex 32)"
+          echo "::add-mask::$secret"
+          echo "SOUL_MESH_HMAC_SECRET=$secret" >> "$GITHUB_ENV"
+
       - name: Start actual N07 HTTP/Mesh service
         env:
           N07_HTTP_ADDR: 127.0.0.1:18080
@@ -66,26 +102,31 @@ jobs:
           cat /tmp/soul-n07.log
           echo "N07 did not become healthy within 60 seconds"
           exit 1
-      - name: N06 to N07 real-process bidirectional-contract E2E
+
+      - name: N06 to N07 real-process authenticated native-capability E2E
         env:
           SOUL_MESH_N07_URL: http://127.0.0.1:18080
           SOUL_MESH_HMAC_SECRET: ${{ env.SOUL_MESH_HMAC_SECRET }}
           NODE_ENV: test
         run: pnpm exec tsx scripts/n06-n07-live-e2e.mjs
+
       - name: Report actual N07 server diagnostics on E2E failure
         if: failure()
         run: |
           if [ -f /tmp/soul-n07.log ]; then
             cat /tmp/soul-n07.log
           fi
+
       - name: Stop actual N07 service
         if: always()
         run: |
           if [ -f /tmp/soul-n07.pid ]; then
             kill "$(cat /tmp/soul-n07.pid)" 2>/dev/null || true
           fi
+
       - name: Typecheck Mesh adapter
         run: pnpm exec tsc -p tsconfig.mesh.json --noEmit
+
       - name: Verify external provider runners fail closed without pinned sources
         shell: bash
         run: |
@@ -94,11 +135,15 @@ jobs:
           python3 -c 'import json,sys; v=json.load(sys.stdin); assert v.get("state") == "DEGRADED" and v.get("code") == "SMOLAGENTS_SOURCE_NOT_AVAILABLE", v' <<< "$smolagents_result"
           dspy_result="$(printf '%s' '{"root":"/tmp/soul-n06-missing-dspy","signature":"question -> answer","inputs":{"question":"integrity probe"}}' | python3 scripts/dspy_runner.py)"
           python3 -c 'import json,sys; v=json.load(sys.stdin); assert v.get("state") == "DEGRADED" and v.get("code") == "DSPY_SOURCE_NOT_AVAILABLE", v' <<< "$dspy_result"
+
       - name: Run nucleus processor tests
         run: pnpm run test:nucleus05
+
       - name: Run N06 cognitive runtime and authority tests
         run: pnpm run test:nucleus06
+
       - name: Run N06 bidirectional HMAC tests
         run: pnpm run test:mesh:hmac
+
       - name: Emit N06 authority evidence
         run: test -s N06-AUTHORITY-INTEGRITY.json
