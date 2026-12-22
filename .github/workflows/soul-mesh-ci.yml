@@ -49,8 +49,12 @@ jobs:
       - name: Build actual N07 service
         working-directory: .integration/n07
         run: go build -o /tmp/soul-n07 ./cmd/nexus
-      - name: Generate ephemeral HMAC secret for process-pair test
-        run: echo "SOUL_MESH_HMAC_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - name: Generate and mask ephemeral HMAC secret for process-pair test
+        shell: bash
+        run: |
+          secret="$(openssl rand -hex 32)"
+          echo "::add-mask::$secret"
+          echo "SOUL_MESH_HMAC_SECRET=$secret" >> "$GITHUB_ENV"
       - name: Start actual N07 HTTP/Mesh service
         env:
           N07_HTTP_ADDR: 127.0.0.1:18080
