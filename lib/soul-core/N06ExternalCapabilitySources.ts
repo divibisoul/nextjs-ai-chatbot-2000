@@ -2,8 +2,9 @@
  * External capability source catalog for N06.
  *
  * This is a discovery/provenance catalog, not an execution authority.
- * A candidate becomes executable only after a native N06 handler/adapter
- * is registered in N06Processor.
+ * N06-native execution requires a handler in N06Processor. Delegation to
+ * N02 additionally requires source.status === 'adapter-bound' and an explicit
+ * source-to-capability mapping. A proposed mapping never activates a candidate.
  */
 
 export type ExternalCapabilityClass =
