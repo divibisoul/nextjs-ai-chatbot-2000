@@ -1,7 +1,7 @@
 import '@/lib/soul-core/N06NativeCapabilityRuntime';
 import { n06Processor, type N06Context } from '@/lib/soul-core/N06Processor';
 import { createNucleus06Tools, NUCLEUS_06_TOOL_IDS, type Nucleus06ToolContext } from '@/lib/soul-core/Nucleus05ToolRegistry';
-import { authorizeN06Capability } from '@/lib/soul-core/N06ExecutionPolicy';
+import { authorizeN06Capability, authorizeN06ExternalCapability } from '@/lib/soul-core/N06ExecutionPolicy';
 import { createMeshToolSession, meshDataStream } from './N06MeshToolContext';
 import type { Nucleus06Capability } from '@/lib/soul-core/Nucleus06Capabilities';
 import { getN06ExternalCapabilityCandidates, canonicalN02CapabilityForExternalSource } from '@/lib/soul-core/N06ExternalCapabilitySources';
@@ -50,13 +50,22 @@ export async function executeN06ExternalCandidate(sourceId: string, payload: unk
 export async function executeN06Capability(capability: string, payload: unknown, context?: N06MeshExecutionContext) {
   if (capability === 'external-capability-execution') {
     const value = payload && typeof payload === 'object' ? payload as Record<string, unknown> : {};
+    const sourceId = typeof value.sourceId === 'string' ? value.sourceId.trim() : '';
+    const canonicalCapability = String(value.capability ?? '').trim();
+    if (!sourceId) throw new Error('N06_EXTERNAL_SOURCE_REQUIRED');
+    if (!authorizeN06ExternalCapability(sourceId, canonicalCapability)) {
+      const mapped = canonicalN02CapabilityForExternalSource(sourceId);
+      if (!mapped) throw new Error(`N06_EXTERNAL_SOURCE_NOT_ACTIVATED:${sourceId}`);
+      throw new Error(`N06_EXTERNAL_CAPABILITY_SOURCE_MISMATCH:${sourceId}`);
+    }
     return delegateN06ExternalCapability({
-      capability: String(value.capability ?? ''),
+      sourceId,
+      capability: canonicalCapability,
       payload: value.payload,
       correlationId: String(context?.metadata?.correlationId ?? crypto.randomUUID()),
       traceId: typeof context?.metadata?.traceId === 'string' ? context.metadata.traceId : undefined,
       workloads: Array.isArray(value.workloads) ? value.workloads : [],
-      candidate: value.candidate && typeof value.candidate === 'object' ? value.candidate as Record<string, unknown> : { capability: String(value.capability ?? '') },
+      candidate: value.candidate && typeof value.candidate === 'object' ? value.candidate as Record<string, unknown> : { id: sourceId, capability: canonicalCapability },
       strategy: typeof value.strategy === 'string' ? value.strategy : undefined,
     });
   }
