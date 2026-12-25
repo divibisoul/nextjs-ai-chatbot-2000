@@ -44,7 +44,8 @@ export interface ExternalCapabilitySource {
 
 
 
-const VERIFIED_EXTERNAL_ACTIVATION_MAP: Readonly<Record<string, string>> = {
+/** Candidate bindings only; source status must independently be adapter-bound before execution. */
+const PROPOSED_EXTERNAL_N02_CAPABILITY_BINDINGS: Readonly<Record<string, string>> = {
   'EXT-DEERFLOW-TOOL-SEARCH': 'skill_acquisition',
   'EXT-DEERFLOW-MCP': 'uci',
   'EXT-SUPERAGI-TOOLKITS': 'uci',
@@ -367,5 +368,9 @@ export function getN06ExternalCapabilityCandidates(
 
 
 export function canonicalN02CapabilityForExternalSource(sourceId: string): string | undefined {
-  return VERIFIED_EXTERNAL_ACTIVATION_MAP[sourceId.trim()];
+  const normalized = sourceId.trim();
+  if (!normalized) return undefined;
+  const source = N06_EXTERNAL_CAPABILITY_SOURCES.find((candidate) => candidate.id === normalized);
+  if (!source || source.status !== 'adapter-bound') return undefined;
+  return PROPOSED_EXTERNAL_N02_CAPABILITY_BINDINGS[normalized];
 }
