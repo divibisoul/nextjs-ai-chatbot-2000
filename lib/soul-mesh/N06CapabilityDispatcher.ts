@@ -1,7 +1,7 @@
 import '@/lib/soul-core/N06NativeCapabilityRuntime';
 import { n06Processor, type N06Context } from '@/lib/soul-core/N06Processor';
 import { createNucleus06Tools, NUCLEUS_06_TOOL_IDS, type Nucleus06ToolContext } from '@/lib/soul-core/Nucleus05ToolRegistry';
-import { authorizeN06Capability } from '@/lib/soul-core/N06ExecutionPolicy';
+import { authorizeN06Capability, requiresN06MeshUserContext, resolveN06ExternalCapabilityRequest } from '@/lib/soul-core/N06ExecutionPolicy';
 import { createMeshToolSession, meshDataStream } from './N06MeshToolContext';
 import type { Nucleus06Capability } from '@/lib/soul-core/Nucleus06Capabilities';
 import { getN06ExternalCapabilityCandidates, canonicalN02CapabilityForExternalSource } from '@/lib/soul-core/N06ExternalCapabilitySources';
@@ -14,18 +14,7 @@ export function getN06Capabilities(): readonly string[] { return [...NUCLEUS_06_
  * Discovery-only catalog. Candidates returned here are NOT executable capabilities.
  * Execution remains exclusively owned by N06Processor/native handlers.
  */
-export { getN06ExternalCapabilityCandidates };
-
-const CONTEXTUAL_CAPABILITIES = new Set([
-  ...NUCLEUS_06_TOOL_IDS.map(id => `tool:${id}`),
-  'support.tool-execution',
-  'support.artifacts',
-  'support.documents',
-]);
-
-export function requiresN06MeshUserContext(capability: string): boolean {
-  return CONTEXTUAL_CAPABILITIES.has(capability);
-}
+export { getN06ExternalCapabilityCandidates, requiresN06MeshUserContext };
 
 function withMeshToolContext(payload: unknown, context?: N06MeshExecutionContext): N06MeshExecutionContext {
   if (context?.session && context?.dataStream) return context;
@@ -50,13 +39,15 @@ export async function executeN06ExternalCandidate(sourceId: string, payload: unk
 export async function executeN06Capability(capability: string, payload: unknown, context?: N06MeshExecutionContext) {
   if (capability === 'external-capability-execution') {
     const value = payload && typeof payload === 'object' ? payload as Record<string, unknown> : {};
+    const authorized = resolveN06ExternalCapabilityRequest(payload);
     return delegateN06ExternalCapability({
-      capability: String(value.capability ?? ''),
+      sourceId: authorized.sourceId,
+      capability: authorized.capability,
       payload: value.payload,
       correlationId: String(context?.metadata?.correlationId ?? crypto.randomUUID()),
       traceId: typeof context?.metadata?.traceId === 'string' ? context.metadata.traceId : undefined,
       workloads: Array.isArray(value.workloads) ? value.workloads : [],
-      candidate: value.candidate && typeof value.candidate === 'object' ? value.candidate as Record<string, unknown> : { capability: String(value.capability ?? '') },
+      candidate: value.candidate && typeof value.candidate === 'object' ? value.candidate as Record<string, unknown> : { id: authorized.sourceId, capability: authorized.capability },
       strategy: typeof value.strategy === 'string' ? value.strategy : undefined,
     });
   }
