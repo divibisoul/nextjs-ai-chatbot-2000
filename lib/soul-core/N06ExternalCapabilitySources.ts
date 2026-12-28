@@ -2,8 +2,9 @@
  * External capability source catalog for N06.
  *
  * This is a discovery/provenance catalog, not an execution authority.
- * A candidate becomes executable only after a native N06 handler/adapter
- * is registered in N06Processor.
+ * N06-native execution requires a handler in N06Processor. Delegation to
+ * N02 additionally requires source.status === 'adapter-bound' and an explicit
+ * source-to-capability mapping. A proposed mapping never activates a candidate.
  */
 
 export type ExternalCapabilityClass =
@@ -44,7 +45,8 @@ export interface ExternalCapabilitySource {
 
 
 
-const VERIFIED_EXTERNAL_ACTIVATION_MAP: Readonly<Record<string, string>> = {
+/** Candidate bindings only; source status must independently be adapter-bound before execution. */
+const PROPOSED_EXTERNAL_N02_CAPABILITY_BINDINGS: Readonly<Record<string, string>> = {
   'EXT-DEERFLOW-TOOL-SEARCH': 'skill_acquisition',
   'EXT-DEERFLOW-MCP': 'uci',
   'EXT-SUPERAGI-TOOLKITS': 'uci',
@@ -367,5 +369,9 @@ export function getN06ExternalCapabilityCandidates(
 
 
 export function canonicalN02CapabilityForExternalSource(sourceId: string): string | undefined {
-  return VERIFIED_EXTERNAL_ACTIVATION_MAP[sourceId.trim()];
+  const normalized = sourceId.trim();
+  if (!normalized) return undefined;
+  const source = N06_EXTERNAL_CAPABILITY_SOURCES.find((candidate) => candidate.id === normalized);
+  if (!source || source.status !== 'adapter-bound') return undefined;
+  return PROPOSED_EXTERNAL_N02_CAPABILITY_BINDINGS[normalized];
 }

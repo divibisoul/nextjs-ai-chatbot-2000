@@ -1,10 +1,23 @@
 name: N06 Channel Contract
+# Branch-scoped push validation runs the source-bound authorization regressions.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - 'fix/ro-ciclo-05-n06-external-activation-gate-2026-12-25'
+    paths:
+      - 'lib/soul-core/N06ExecutionPolicy.ts'
+      - 'lib/soul-core/N06ExternalCapabilitySources.ts'
+      - 'lib/soul-mesh/N06CapabilityDispatcher.ts'
+      - 'lib/soul-mesh/N06ExternalCapabilityBridge.ts'
+      - 'lib/soul-mesh/N06CapabilityDispatcher.test.ts'
+      - 'lib/soul-mesh/N06ExternalCapabilityBridge.test.ts'
+      - 'lib/soul-core/N06ExternalCapabilitySources.test.ts'
+      - '.github/workflows/n06-channel-contract.yml'
 
 jobs:
   n06-channel-contract:
@@ -27,3 +40,5 @@ jobs:
         run: pnpm exec tsx --test lib/soul-neural/N07Bridge.test.ts
       - name: N06 active Mesh peer boundary tests
         run: pnpm exec tsx --test lib/soul-mesh/N06PeerBoundary.test.ts
+      - name: N06 external activation authorization regressions
+        run: pnpm exec tsx --test lib/soul-mesh/N06CapabilityDispatcher.test.ts lib/soul-mesh/N06ExternalCapabilityBridge.test.ts lib/soul-core/N06ExternalCapabilitySources.test.ts
