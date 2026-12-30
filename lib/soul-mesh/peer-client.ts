@@ -1,7 +1,7 @@
 import type { SoulMeshMessage } from './SoulMeshProtocol';
 import { randomUUID } from 'node:crypto';
 import { createSoulMeshNonce, signSoulMeshMessage, verifySoulMeshResponse } from './SoulMeshHmac';
-import { signN07Request, verifyN07LegacyResponse } from './N06PeerAdapter';
+import { signN07Request, verifyN07LegacyResponse, verifyLegacyJsPeerResponse } from './N06PeerAdapter';
 
 export const NUCLEUS_ID = 'N06' as const;
 const PEERS = ('N01 N02 N03 N04 N05 N07').split(' ') as Array<'N01' | 'N02' | 'N03' | 'N04' | 'N05' | 'N07'>;
@@ -44,6 +44,7 @@ export async function sendTo(
   capability: string,
   payload: unknown,
   timeoutMs = 15000,
+  correlationIdOverride?:string,
 ): Promise<SoulMeshMessage> {
   const url = urls[target];
   if (!url) throw new Error(`SOUL_MESH_PEER_URL_NOT_CONFIGURED:${target}`);
@@ -56,7 +57,8 @@ export async function sendTo(
     throw new Error('SOUL_MESH_HMAC_SECRET_TOO_SHORT');
   }
 
-  const correlationId = randomUUID();
+  if(correlationIdOverride!==undefined&&!/^[A-Za-z0-9._:-]{1,128}$/.test(correlationIdOverride))throw new Error('SOUL_MESH_CORRELATION_INVALID');
+  const correlationId = correlationIdOverride??randomUUID();
   const message: SoulMeshMessage = {
     protocol: 'soul-mesh/1',
     contractVersion: '1.1.0',
@@ -104,7 +106,7 @@ export async function sendTo(
     ) {
       throw new Error('SOUL_MESH_RESPONSE_INVALID');
     }
-    if (secret && !(target === 'N07' ? verifyN07LegacyResponse(message, body, secret) : verifySoulMeshResponse(message, body, secret))) {
+    if (secret && !(target === 'N07' ? verifyN07LegacyResponse(message, body, secret) : ['N02','N03','N04'].includes(target) ? verifyLegacyJsPeerResponse(message,body,secret) : verifySoulMeshResponse(message, body, secret))) {
       throw new Error(target === 'N07' ? 'N06_N07_LEGACY_RESPONSE_HMAC_INVALID' : 'SOUL_MESH_RESPONSE_HMAC_INVALID');
     }
     if (!response.ok || body.kind === 'error') {
