@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { sendFromN06, type N06Peer } from '../soul-mesh/N06PeerAdapter';
 import { saraCapabilities } from '../sara/SARAClient';
+import { reflectN06Learning, n06LearningEffect, type N06RavanaReflection } from './N06RavanaReflection';
 
 export type N06ObservedLearningPrimitive =
   | 'neural.learn'
@@ -27,6 +28,7 @@ export type N06LearningAffinityResult = {
   primitivesObserved: N06ObservedLearningPrimitive[];
   steps: N06LearningAffinityStep[];
   learningExecuted: boolean;
+  ravanaReflection?: N06RavanaReflection;
 };
 
 /**
@@ -54,7 +56,11 @@ export async function executeN06LearningAffinity(
 
   let neuralParameters: unknown;
   try {
-    neuralParameters = await sendFromN06('N07', 'neural.parameters', {}, 15000, correlationId);
+    // N07's native read contract requires values[], even when no vector is used.
+    // Keep the legacy training path unchanged; only the no-input inspection
+    // sends the exact observed read-only shape.
+    const parametersQuery=request.input===undefined&&request.target===undefined?{values:[]}:{};
+    neuralParameters = await sendFromN06('N07', 'neural.parameters', parametersQuery, 15000, correlationId);
     steps.push({
       nucleus: 'N07',
       capability: 'neural.parameters',
@@ -129,7 +135,7 @@ export async function executeN06LearningAffinity(
     });
   }
 
-  return {
+  const result: N06LearningAffinityResult = {
     correlationId,
     primitivesObserved: [
       'neural.parameters',
@@ -141,4 +147,8 @@ export async function executeN06LearningAffinity(
       step => step.capability === 'neural.learn' && step.status === 'executed',
     ),
   };
+  if(process.env.N06_RAVANA_PYTHON||process.env.N06_RAVANA_BRIDGE||process.env.N06_RAVANA_BRIDGE_SHA256){
+    result.ravanaReflection=await reflectN06Learning(steps,n06LearningEffect(steps));
+  }
+  return result;
 }

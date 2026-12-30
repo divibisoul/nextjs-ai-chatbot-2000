@@ -16,3 +16,7 @@
 [submodule "integrations/soul-upstream/cognitive-workspace"]
 	path = integrations/soul-upstream/cognitive-workspace
 	url = https://github.com/tao-hpu/cognitive-workspace.git
+
+[submodule "integrations/soul-upstream/ravana"]
+	path = integrations/soul-upstream/ravana
+	url = https://github.com/opensource-syndicate/ravana.git
