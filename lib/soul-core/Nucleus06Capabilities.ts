@@ -10,6 +10,7 @@ export type Nucleus06Role =
 
 export type Nucleus06Capability =
   | 'support.context'
+  | 'support.context.rank@1.0.0'
   | 'support.artifacts'
   | 'support.documents'
   | 'support.tool-execution'
@@ -32,6 +33,7 @@ export type Nucleus06Capability =
 
 export const NUCLEUS_06_CAPABILITIES: readonly Nucleus06Capability[] = [
   'support.context',
+  'support.context.rank@1.0.0',
   'support.artifacts',
   'support.documents',
   'support.tool-execution',

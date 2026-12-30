@@ -1,3 +1,4 @@
+import { n06ContextRankConfigured, rankN06Context } from './N06ContextRanking';
 import { generateText } from 'ai';
 import { myProvider } from '@/lib/ai/providers';
 import { chatModels } from '@/lib/ai/models';
@@ -68,6 +69,14 @@ export function activateN06NativeCapabilities() {
       if (!provider) throw new Error('N06_EXTERNAL_PROVIDER_REQUIRED');
       return { nucleus: 'N06', provider: resolveN06ExternalProvider(provider) };
     });
+  // Preserve the recovered contract, only opt in on authenticated configuration.
+  if (n06ContextRankConfigured() && Buffer.byteLength(process.env.SOUL_MESH_HMAC_SECRET ?? '', 'utf8') >= 32) {
+    n06Processor.registerHandler('support.context.rank@1.0.0', async (input, context) => {
+      const correlationId = context?.metadata?.correlationId;
+      if (context?.metadata?.mesh !== true || typeof correlationId !== 'string' || !correlationId.trim()) throw new Error('N06_CONTEXT_RANK_AUTHENTICATED_MESH_CONTEXT_REQUIRED');
+      return rankN06Context(input, correlationId);
+    });
+  }
   return n06Processor;
 }
 activateN06NativeCapabilities();
