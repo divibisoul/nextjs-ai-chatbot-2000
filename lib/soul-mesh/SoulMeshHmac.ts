@@ -1,3 +1,4 @@
+import { signGoLegacyResponse } from './GoMeshCanonical';
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 
 function assertHmacSecret(secret: string): void {
@@ -95,7 +96,7 @@ export function signSoulMeshResponse(
       traceId: request.meta?.traceId ?? request.correlationId,
     },
   };
-  const hmac = signSoulMeshMessage(message, secret, nonce);
+  const hmac = request.source==='N07'?signGoLegacyResponse(message,secret,nonce):signSoulMeshMessage(message, secret, nonce);
   // Carry the signature in the envelope that is sent over Mesh, while keeping
   // the signature field excluded from canonicalization to avoid self-reference.
   message.hmac = hmac;

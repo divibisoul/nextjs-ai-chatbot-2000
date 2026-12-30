@@ -79,6 +79,14 @@ export function verifyN07LegacyResponse(request:SoulMeshMessage,response:SoulMes
  ];
  const expected=createHmac('sha256',secret).update(canonicalGoStruct(unsigned),'utf8').digest();const actual=Buffer.from(signature,'hex');return actual.length===expected.length&&timingSafeEqual(actual,expected);
 }
+/** Legacy JS response contract retained by N02/N03/N04. Do not use a weaker dialect after failure. */
+export function verifyLegacyJsPeerResponse(request:SoulMeshMessage,response:SoulMeshMessage,secret:string,now=Date.now()):boolean{
+ const nonce=String(response.nonce??response.meta?.nonce??'').trim(),hmac=String(response.hmac??'').trim();
+ if(!secret||Buffer.byteLength(secret,'utf8')<32||!nonce||!/^[0-9a-f]{64}$/i.test(hmac)||!Number.isFinite(response.timestamp)||Math.abs(now-response.timestamp)>30000)return false;
+ if(!['N02','N03','N04'].includes(request.target)||response.source!==request.target||response.target!==request.source||response.correlationId!==request.correlationId||response.capability!==request.capability||(response.kind!=='response'&&response.kind!=='error'))return false;
+ const canonical=JSON.stringify({version:'1.0',contractVersion:response.contractVersion,messageId:response.id,source:response.source,target:response.target,timestamp:response.timestamp,nonce,correlationId:response.correlationId,type:response.kind==='error'?'ERROR':'TASK_RESULT',payload:{capability:response.capability??'',payload:response.payload??{}}});
+ const expected=createHmac('sha256',secret).update(canonical,'utf8').digest();const actual=Buffer.from(hmac,'hex');return timingSafeEqual(expected,actual);
+}
 export function getN06Peers(){return ACTIVE_PEERS.map(id=>({id,url:process.env[ENV[id]]?.trim().replace(/\/$/,'')??''}));}
 export function getN06StructuralPeers(){return STRUCTURAL_PEERS.map(id=>({id,url:process.env[ENV[id]]?.trim().replace(/\/$/,'')??''}));}
 export function createN06Request(target:N06Peer,capability:string,payload:unknown,correlationId:string=crypto.randomUUID(),traceId:string=correlationId):SoulMeshMessage{return createSoulMeshMessage({source:'N06',target,kind:'request',capability,payload,correlationId,transport:'HTTP',meta:{runtime:'nextjs-ai-chatbot-2000',transport:'HTTP',encoding:'json',version:'1.1.0',traceId}});}
@@ -114,7 +122,7 @@ export async function sendFromN06(
    validateSoulMeshMessage(raw);
    const body=raw as SoulMeshMessage;
    if(secret){
-    const authenticated=target==='N07'?verifyN07LegacyResponse(attemptMessage,body,secret):verifySoulMeshResponse(attemptMessage,body,secret);
+    const authenticated=target==='N07'?verifyN07LegacyResponse(attemptMessage,body,secret):['N02','N03','N04'].includes(target)?verifyLegacyJsPeerResponse(attemptMessage,body,secret):verifySoulMeshResponse(attemptMessage,body,secret);
     if(!authenticated)throw new Error(target==='N07'?'N06_N07_LEGACY_RESPONSE_HMAC_INVALID':'N06_MESH_RESPONSE_HMAC_INVALID');
    }
    if(body.correlationId!==attemptMessage.correlationId||body.source!==target||body.target!=='N06')throw new Error('N06_MESH_RESPONSE_INVALID');
