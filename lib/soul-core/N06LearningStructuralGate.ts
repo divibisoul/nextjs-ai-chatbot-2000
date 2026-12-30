@@ -10,7 +10,7 @@ const REVIEWED_RELEASES=[
 const STRUCTURAL_SCOPE='STRUCTURAL_CCRO_CONTRACT_ONLY; NOT_GLOBAL_SEMANTIC_VALIDATION';
 const record=(v:unknown):Record<string,unknown>|undefined=>v&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:undefined;
 const sha=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
-export type N06LearningStructuralGate={state:'NOT_REQUESTED'|'PASS'|'BLOCKED';scope:'STRUCTURAL_PREREQUISITE_ONLY_NOT_ACTION_AUTHORIZATION';owner:'SARA';actionAuthorized:false;reason?:string;modelSHA256?:string;matrixSHA256?:string;pinMode?:'VCS'|'ARTIFACT'};
+export type N06LearningStructuralGate={state:'NOT_REQUESTED'|'PASS'|'BLOCKED';scope:'STRUCTURAL_PREREQUISITE_ONLY_NOT_ACTION_AUTHORIZATION';owner:'SARA';actionAuthorized:false;reason?:string;modelSHA256?:string;matrixSHA256?:string;pinMode?:'VCS'|'ARTIFACT';pinCommit?:string};
 const base=():N06LearningStructuralGate=>({state:'NOT_REQUESTED',scope:'STRUCTURAL_PREREQUISITE_ONLY_NOT_ACTION_AUTHORIZATION',owner:'SARA',actionAuthorized:false});
 export const noStructuralGate=base;
 const blocked=(reason:string):N06LearningStructuralGate=>({...base(),state:'BLOCKED',reason});
@@ -30,7 +30,7 @@ export function examineN06StructuralReceipts(description:unknown,validation:unkn
  const pinMode=desc.commit_pin_state==='MATCH'&&desc.installed_commit===release.commit&&desc.artifact_pin_state==='UNVERIFIED'&&desc.artifact_sha256===null?'VCS':
   desc.commit_pin_state==='UNVERIFIED'&&desc.installed_commit===null&&desc.artifact_pin_state==='MATCH'&&desc.artifact_sha256===release.wheel?'ARTIFACT':undefined;
  if(!pinMode)return blocked('SARA_CCRO_STRUCTURAL_GATE_UNCONFIRMED');
- return {...base(),state:'PASS',modelSHA256:gate.model_hash_sha256,matrixSHA256:matrix.model_hash_sha256,pinMode};
+ return {...base(),state:'PASS',modelSHA256:gate.model_hash_sha256,matrixSHA256:matrix.model_hash_sha256,pinMode,pinCommit:release.commit};
 }
 
 export async function observeN06StructuralGate(correlationId:string):Promise<N06LearningStructuralGate>{

@@ -1,3 +1,4 @@
+import { authorizeAndLearn } from './N06TrainingPermit';
 import { randomUUID } from 'node:crypto';
 import { sendFromN06, type N06Peer } from '../soul-mesh/N06PeerAdapter';
 import { saraCapabilities } from '../sara/SARAClient';
@@ -9,7 +10,8 @@ export type N06ObservedLearningPrimitive =
   | 'neural.forward'
   | 'neural.parameters'
   | 'sara.capabilities'
-  | 'sara.ccro.validate';
+  | 'sara.ccro.validate'
+  | 'neural.training.permit';
 
 export type N06LearningAffinityInput = {
   input?: number[];
@@ -33,7 +35,7 @@ export type N06LearningAffinityResult = {
   learningEffect: ReturnType<typeof n06LearningEffect>;
   learningDurability: 'NOT_ESTABLISHED';
   structuralGate: N06LearningStructuralGate;
-  learningAuthorization: 'NOT_REQUESTED'|'BLOCKED_STRUCTURAL_GATE'|'BLOCKED_N07_DIMENSION'|'LACUNA_ACTION_BOUND_PERMIT_UNAVAILABLE';
+  learningAuthorization: 'NOT_REQUESTED'|'BLOCKED_STRUCTURAL_GATE'|'BLOCKED_N07_DIMENSION'|'LACUNA_ACTION_BOUND_PERMIT_UNAVAILABLE'|'BLOCKED_ACTION_BOUND_PERMIT'|'AUTHORIZED_LOCAL_FIXTURE_POLICY'|'UNCONFIRMED_ACTION_EFFECT';
   ravanaReflection?: N06RavanaReflection;
 };
 
@@ -68,6 +70,7 @@ export async function executeN06LearningAffinity(request:N06LearningAffinityInpu
   let structuralGate=noStructuralGate();
   let learningAuthorization:N06LearningAffinityResult['learningAuthorization']='NOT_REQUESTED';
   let neuralSize:number|undefined;
+  let learningExecuted=false;
   try{
     if(trainingRequested&&Buffer.byteLength((process.env.SOUL_MESH_HMAC_SECRET??'').trim(),'utf8')<32)throw new Error('N07_PARAMETERS_AUTH_REQUIRED');
     const response=await sendFromN06('N07','neural.parameters',{values:[]},15000,correlationId);
@@ -84,17 +87,24 @@ export async function executeN06LearningAffinity(request:N06LearningAffinityInpu
     structuralGate=await observeN06StructuralGate(correlationId);
     if(structuralGate.state==='PASS')steps.push({nucleus:'SARA',capability:'sara.ccro.validate',status:'executed',result:structuralGate});
     else steps.push({nucleus:'SARA',capability:'sara.ccro.validate',status:'blocked',result:structuralGate,error:structuralGate.reason});
-    // The historical structural prerequisite is restored. Its PASS is not a
-    // decision on these exact input/target vectors. N07's generic receiver
-    // has no action-bound owner authorization receipt/one-use consumption.
-    // Do not manufacture a permit; there is deliberately no dispatch here.
-    let reason:string;
+    // Structural PASS remains a prerequisite, never a permit. Only the
+    // independent action-bound receipt enables one N07 native dispatch.
+    let reason:string|undefined;
     if(structuralGate.state!=='PASS'){learningAuthorization='BLOCKED_STRUCTURAL_GATE';reason='SARA_CCRO_STRUCTURAL_GATE_REQUIRED';}
     else if(neuralSize!==input.length){learningAuthorization='BLOCKED_N07_DIMENSION';reason='N07_NEURAL_SIZE_UNCONFIRMED_OR_MISMATCH';}
-    else{learningAuthorization='LACUNA_ACTION_BOUND_PERMIT_UNAVAILABLE';reason='N07_ACTION_BOUND_LEARNING_AUTHORIZATION_UNAVAILABLE';}
-    steps.push({nucleus:'N07',capability:'neural.learn',status:'skipped',error:reason});
+    else{
+      const attempt=await authorizeAndLearn(input,target,correlationId,structuralGate);
+      if(attempt.state==='NOT_ENABLED'){learningAuthorization='LACUNA_ACTION_BOUND_PERMIT_UNAVAILABLE';reason='N07_ACTION_BOUND_LEARNING_AUTHORIZATION_UNAVAILABLE';}
+      else if(attempt.state==='PERMIT_UNCONFIRMED'){learningAuthorization='BLOCKED_ACTION_BOUND_PERMIT';reason='N07_ACTION_BOUND_LEARNING_AUTHORIZATION_UNAVAILABLE';steps.push({nucleus:'N07',capability:'neural.training.permit',status:'blocked',error:reason});}
+      else{
+        steps.push({nucleus:'N07',capability:'neural.training.permit',status:'executed',result:attempt.summary});
+        if(attempt.state==='APPLIED'){learningAuthorization='AUTHORIZED_LOCAL_FIXTURE_POLICY';learningExecuted=true;steps.push({nucleus:'N07',capability:'neural.learn',status:'executed',result:attempt.summary});}
+        else{learningAuthorization='UNCONFIRMED_ACTION_EFFECT';steps.push({nucleus:'N07',capability:'neural.learn',status:'blocked',result:attempt.summary,error:'N07_ACTION_EFFECT_UNCONFIRMED_DO_NOT_RETRY'});}
+      }
+    }
+    if(reason)steps.push({nucleus:'N07',capability:'neural.learn',status:'skipped',error:reason});
   }else steps.push({nucleus:'N07',capability:'neural.learn',status:'skipped',error:'training vectors were not supplied'});
-  const result:N06LearningAffinityResult={correlationId,primitivesObserved:steps.filter(s=>s.status==='executed').map(s=>s.capability),steps,learningExecuted:false,learningEffect:n06LearningEffect(steps),learningDurability:'NOT_ESTABLISHED',structuralGate,learningAuthorization};
+  const result:N06LearningAffinityResult={correlationId,primitivesObserved:steps.filter(s=>s.status==='executed').map(s=>s.capability),steps,learningExecuted,learningEffect:n06LearningEffect(steps),learningDurability:'NOT_ESTABLISHED',structuralGate,learningAuthorization};
   if(process.env.N06_RAVANA_PYTHON||process.env.N06_RAVANA_BRIDGE||process.env.N06_RAVANA_BRIDGE_SHA256)result.ravanaReflection=await reflectN06Learning(steps,result.learningEffect);
   return result;
 }
