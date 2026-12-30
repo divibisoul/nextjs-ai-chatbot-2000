@@ -1,3 +1,5 @@
+import { n06RavanaConfigured, n06LearningEffect, RAVANA_INSPECT } from './N06RavanaReflection';
+import { executeN06LearningAffinity } from './N06LearningAffinityRuntime';
 import { n06ContextRankConfigured, rankN06Context } from './N06ContextRanking';
 import { generateText } from 'ai';
 import { myProvider } from '@/lib/ai/providers';
@@ -75,6 +77,20 @@ export function activateN06NativeCapabilities() {
       const correlationId = context?.metadata?.correlationId;
       if (context?.metadata?.mesh !== true || typeof correlationId !== 'string' || !correlationId.trim()) throw new Error('N06_CONTEXT_RANK_AUTHENTICATED_MESH_CONTEXT_REQUIRED');
       return rankN06Context(input, correlationId);
+    });
+  }
+  if (n06RavanaConfigured() && Buffer.byteLength(process.env.SOUL_MESH_HMAC_SECRET ?? '', 'utf8') >= 32) {
+    n06Processor.registerHandler(RAVANA_INSPECT, async (input, context) => {
+      const value=objectInput(input);
+      if(Object.keys(value).length!==0)throw new Error('N06_LEARNING_INSPECTION_EMPTY_INPUT_REQUIRED');
+      const correlationId=context?.metadata?.correlationId;
+      if(context?.metadata?.mesh!==true||typeof correlationId!=='string'||!correlationId.trim())throw new Error('N06_LEARNING_INSPECTION_AUTHENTICATED_MESH_CONTEXT_REQUIRED');
+      const result=await executeN06LearningAffinity({correlationId});
+      // Use only actually observed steps, never the legacy list containing skipped capability names.
+      return {nucleus:'N06',correlationId:result.correlationId,learningEffect:n06LearningEffect(result.steps),learningDurability:'NOT_ESTABLISHED',
+        primitivesObserved:result.steps.filter(s=>s.status==='executed').map(s=>s.capability),
+        steps:result.steps.map(s=>({nucleus:s.capability==='sara.capabilities'?'SARA':s.nucleus,capability:s.capability,status:s.status})),
+        ravanaReflection:result.ravanaReflection,readOnly:true};
     });
   }
   return n06Processor;
