@@ -37,7 +37,7 @@ function project(steps:readonly N06LearningAffinityStep[]){
  for(const step of steps){
   if(step.status==='executed')continue;
   const err=step.error??'';
-  if(/^SARA_HTTP_(401|403)(:|$)/.test(err)||/^N06_MESH_HTTP_(401|403)$/.test(err)||err==='SARA_CCRO_STRUCTURAL_GATE_UNCONFIRMED'||err==='SARA_CCRO_STRUCTURAL_GATE_REQUIRED'){guardBlocks++;continue;}
+  if(/^SARA_HTTP_(401|403)(:|$)/.test(err)||/^N06_MESH_HTTP_(401|403)$/.test(err)||err==='SARA_CCRO_STRUCTURAL_GATE_UNCONFIRMED'||err==='SARA_CCRO_STRUCTURAL_GATE_REQUIRED'||err==='N07_ACTION_BOUND_LEARNING_AUTHORIZATION_UNAVAILABLE'||err==='N07_NEURAL_SIZE_UNCONFIRMED_OR_MISMATCH'||err==='N07_PARAMETERS_AUTH_REQUIRED'){guardBlocks++;continue;}
   if(step.capability==='neural.learn'&&step.status==='blocked'){ambiguousEffects++;continue;}
   if(step.status==='skipped'){intentionalSkips++;continue;}
   // Missing configuration or unverified identity is not an observed failure

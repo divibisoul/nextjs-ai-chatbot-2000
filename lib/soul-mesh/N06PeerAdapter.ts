@@ -127,6 +127,15 @@ export async function sendFromN06(
    }
    if(body.correlationId!==attemptMessage.correlationId||body.source!==target||body.target!=='N06')throw new Error('N06_MESH_RESPONSE_INVALID');
    if(!response.ok){
+    // N01's authenticated SARA relay represents upstream denial as HTTP502.
+    // Preserve only a permitted status token after verifying exact signed
+    // identity/correlation/capability; never infer or expose the raw cause.
+    if(secret&&target==='N01'&&response.status===502&&body.kind==='error'&&body.capability===attemptMessage.capability&&
+       /^sara\.(capabilities|ccro\.describe|ccro\.validate)@1\.0\.0$/.test(capability)&&body.payload&&typeof body.payload==='object'&&!Array.isArray(body.payload)){
+      const cause=body.payload as Record<string,unknown>;
+      const denied=cause.provider==='SARA'&&typeof cause.code==='string'?/^SARA_HTTP_(401|403)(:|$)/.exec(cause.code):null;
+      if(denied)throw new Error('SARA_HTTP_'+denied[1]);
+    }
     const statusError=new Error(`N06_MESH_HTTP_${response.status}`);last=statusError;
     if(attempt<retries&&retryableFailure(statusError)){await new Promise(r=>setTimeout(r,150*(2**attempt)));continue;}
     throw statusError;
