@@ -13,3 +13,6 @@
 [submodule "integrations/soul-upstream/dspy"]
 	path = integrations/soul-upstream/dspy
 	url = https://github.com/stanfordnlp/dspy.git
+[submodule "integrations/soul-upstream/cognitive-workspace"]
+	path = integrations/soul-upstream/cognitive-workspace
+	url = https://github.com/tao-hpu/cognitive-workspace.git
