@@ -30,7 +30,12 @@ test('N06 exposes additive SARA operations beyond chat cycle', async () => {
   const originalFetch = globalThis.fetch;
   const oldUrl = process.env.SARA_BASE_URL;
   const oldToken = process.env.SARA_API_TOKEN;
-  let observed: { path: string; method: string; auth?: string; correlation?: string } | null = null;
+  type Observation = { path: string; method: string; auth?: string; correlation?: string };
+  let observed: Observation | null = null;
+  function captured(): Observation {
+    if (!observed) throw new Error('SARA_FETCH_OBSERVATION_MISSING');
+    return observed;
+  }
 
   process.env.SARA_BASE_URL = 'http://sara.test';
   Reflect.deleteProperty(process.env, 'SARA_API_TOKEN');
@@ -53,27 +58,27 @@ test('N06 exposes additive SARA operations beyond chat cycle', async () => {
   try {
     const health = await saraHealth();
     assert.equal(health.ok, true);
-    assert.equal(observed?.path, '/health');
-    assert.equal(observed?.auth, undefined);
+    assert.equal(captured().path, '/health');
+    assert.equal(captured().auth, undefined);
 
     process.env.SARA_API_TOKEN = 'token';
     await saraCapabilities();
-    assert.equal(observed?.path, '/v1/capabilities');
+    assert.equal(captured().path, '/v1/capabilities');
     await saraState();
-    assert.equal(observed?.path, '/v1/state');
+    assert.equal(captured().path, '/v1/state');
 
     await saraAudit('auditar contexto', 'n06-audit-001');
-    assert.equal(observed?.path, '/v1/audit');
-    assert.equal(observed?.method, 'POST');
-    assert.equal(observed?.correlation, 'n06-audit-001');
+    assert.equal(captured().path, '/v1/audit');
+    assert.equal(captured().method, 'POST');
+    assert.equal(captured().correlation, 'n06-audit-001');
 
     await saraRegenerate('regenerar contexto', 'n06-regenerate-001');
-    assert.equal(observed?.path, '/v1/regenerate');
-    assert.equal(observed?.correlation, 'n06-regenerate-001');
+    assert.equal(captured().path, '/v1/regenerate');
+    assert.equal(captured().correlation, 'n06-regenerate-001');
 
     await saraTrace('n06-cycle-001');
-    assert.equal(observed?.path, '/v1/trace/n06-cycle-001');
-    assert.equal(observed?.correlation, 'n06-cycle-001');
+    assert.equal(captured().path, '/v1/trace/n06-cycle-001');
+    assert.equal(captured().correlation, 'n06-cycle-001');
   } finally {
     globalThis.fetch = originalFetch;
     if (oldUrl === undefined) Reflect.deleteProperty(process.env, 'SARA_BASE_URL');
