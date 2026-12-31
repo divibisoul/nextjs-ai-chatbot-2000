@@ -6,6 +6,7 @@ import { selectSaraMesh,saraMeshReady } from '../sara/SaraMeshRouting';
 const REVIEWED_RELEASES=[
  {commit:'9332801b938b80df4cc4a4646b57d8b679d88ea0',wheel:'8a79f269b6adef1113e9fe1673872d33014648c27099c631c4df94e11acd9f95'},
  {commit:'1970edd66bace521fd2124730ea642ad53af5b5b',wheel:'e7b879dfe0039ea1f5fa03a758440a88563a7d240be81e4d05297eac7e2cf030'},
+ {commit:'cb07e57e14d0b6d9bfda76025a8c4284bfb3fe57',wheel:'44577fe5c00e9e5e43f31760ee21cd534a3cf37ce0f64f9ef1cc4e4f52188283'},
 ] as const;
 const STRUCTURAL_SCOPE='STRUCTURAL_CCRO_CONTRACT_ONLY; NOT_GLOBAL_SEMANTIC_VALIDATION';
 const record=(v:unknown):Record<string,unknown>|undefined=>v&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:undefined;

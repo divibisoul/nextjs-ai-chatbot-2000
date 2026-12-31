@@ -1,7 +1,10 @@
 import {createHash,createHmac,timingSafeEqual} from 'node:crypto';
 import { sendFromN06 } from '../soul-mesh/N06PeerAdapter';
 import type { N06LearningStructuralGate } from './N06LearningStructuralGate';
-const PIN='1970edd66bace521fd2124730ea642ad53af5b5b';
+// Both releases are explicit, independent fixture configurations; never a fallback.
+const HISTORICAL_PIN='1970edd66bace521fd2124730ea642ad53af5b5b';
+const CURRENT_PIN='cb07e57e14d0b6d9bfda76025a8c4284bfb3fe57';
+const knownPin=(pin:unknown):pin is string=>pin===HISTORICAL_PIN||pin===CURRENT_PIN;
 const ref=(x:unknown):x is string=>typeof x==='string'&&/^[A-Za-z0-9_.:@-]{1,128}$/.test(x);
 const hex=(x:unknown):x is string=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const fields=['schema','origin','target','operation','correlation_id','purpose','vector_sha256','dimension','model_sha256','matrix_sha256','ccro_pin'] as const;
@@ -10,11 +13,11 @@ type Permit={schema:'soul.training.permit/1';status:'AUTHORIZED_LOCAL_FIXTURE_PO
 const record=(v:unknown):Record<string,unknown>|undefined=>v&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:undefined;
 const mac=(key:string,...parts:string[])=>createHmac('sha256',key).update(parts.join('\n'),'utf8').digest('hex');
 const same=(a:string,b:string)=>hex(a)&&hex(b)&&timingSafeEqual(Buffer.from(a,'hex'),Buffer.from(b,'hex'));
-export function buildTrainingAction(input:number[],target:number[],corr:string,purpose:string,gate:N06LearningStructuralGate):TrainingAction{
- if(gate.state!=='PASS'||gate.pinCommit!==PIN||!hex(gate.modelSHA256)||!hex(gate.matrixSHA256)||!ref(corr)||!ref(purpose)||input.length!==target.length||input.length<1||input.length>4096)throw new Error('N06_ACTION_POLICY_BINDING');
+export function buildTrainingAction(input:number[],target:number[],corr:string,purpose:string,gate:N06LearningStructuralGate,pin=process.env.SOUL_TRAINING_CCRO_PIN):TrainingAction{
+ if(!knownPin(pin)||gate.state!=='PASS'||gate.pinCommit!==pin||!hex(gate.modelSHA256)||!hex(gate.matrixSHA256)||!ref(corr)||!ref(purpose)||input.length!==target.length||input.length<1||input.length>4096)throw new Error('N06_ACTION_POLICY_BINDING');
  const b=Buffer.alloc(4+16*input.length);b.writeUInt32BE(input.length);const values=[...input,...target];
  values.forEach((v,i)=>{if(!Number.isFinite(v))throw new Error('N06_ACTION_VECTOR_FINITE');b.writeDoubleBE(v===0?0:v,4+8*i)});
- return {schema:'soul.training.action/1',origin:'N06',target:'N07',operation:'neural.learn@1.0.0',correlation_id:corr,purpose,vector_sha256:createHash('sha256').update('soul.training.vector/1\0').update(b).digest('hex'),dimension:input.length,model_sha256:gate.modelSHA256,matrix_sha256:gate.matrixSHA256,ccro_pin:PIN};
+ return {schema:'soul.training.action/1',origin:'N06',target:'N07',operation:'neural.learn@1.0.0',correlation_id:corr,purpose,vector_sha256:createHash('sha256').update('soul.training.vector/1\0').update(b).digest('hex'),dimension:input.length,model_sha256:gate.modelSHA256,matrix_sha256:gate.matrixSHA256,ccro_pin:pin};
 }
 export const trainingActionSHA=(action:TrainingAction)=>createHash('sha256').update(fields.map(k=>String(action[k])).join('\n'),'utf8').digest('hex');
 export function verifyTrainingPermit(value:unknown,a:TrainingAction,key:string,now=Date.now()):Permit|undefined{

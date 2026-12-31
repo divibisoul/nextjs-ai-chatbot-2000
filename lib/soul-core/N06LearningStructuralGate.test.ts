@@ -34,3 +34,14 @@ test('cross-release archive or VCS and unreviewed release never confer structura
  const f=fixture();f.desc.expected_commit=pin66;f.desc.installed_commit=pin;f.desc.commit_pin_state=f.envelope.result.commit_pin_state='MATCH';f.desc.artifact_pin_state=f.envelope.result.artifact_pin_state='UNVERIFIED';f.desc.artifact_sha256=f.envelope.result.artifact_sha256=null;
  assert.equal(examineN06StructuralReceipts(f.desc,f.envelope,corr).state,'BLOCKED');
 });
+const pin68='cb07e57e14d0b6d9bfda76025a8c4284bfb3fe57';
+const wheel68='44577fe5c00e9e5e43f31760ee21cd534a3cf37ce0f64f9ef1cc4e4f52188283';
+test('reviewed #68 exact pair passes structurally but crossed archive/VCS does not',()=>{
+ const f=fixture();f.desc.expected_commit=pin68;f.desc.artifact_sha256=f.envelope.result.artifact_sha256=wheel68;
+ let got=examineN06StructuralReceipts(f.desc,f.envelope,corr);assert.equal(got.state,'PASS');assert.equal(got.pinCommit,pin68);assert.equal(got.actionAuthorized,false);
+ f.desc.artifact_sha256=f.envelope.result.artifact_sha256=wheel66;assert.equal(examineN06StructuralReceipts(f.desc,f.envelope,corr).state,'BLOCKED');
+ f.desc.expected_commit=pin66;f.desc.artifact_sha256=f.envelope.result.artifact_sha256=wheel68;assert.equal(examineN06StructuralReceipts(f.desc,f.envelope,corr).state,'BLOCKED');
+ f.desc.expected_commit=pin68;f.desc.installed_commit=pin68;f.desc.commit_pin_state=f.envelope.result.commit_pin_state='MATCH';f.desc.artifact_pin_state=f.envelope.result.artifact_pin_state='UNVERIFIED';f.desc.artifact_sha256=f.envelope.result.artifact_sha256=null;
+ got=examineN06StructuralReceipts(f.desc,f.envelope,corr);assert.equal(got.state,'PASS');assert.equal(got.pinMode,'VCS');assert.equal(got.actionAuthorized,false);
+ f.desc.installed_commit=pin66;assert.equal(examineN06StructuralReceipts(f.desc,f.envelope,corr).state,'BLOCKED');
+});

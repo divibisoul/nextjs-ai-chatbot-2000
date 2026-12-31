@@ -9,10 +9,23 @@ on:
   push:
     branches:
       - 'feat/ccro-n06-sara-governance-20261230'
+      - 'feat/ccro-n06-explicit-training-pin68-20261230'
     paths:
       - 'lib/sara/SaraMeshRouting.ts'
       - 'lib/sara/SaraMeshRuntimeBoundary.test.mjs'
       - '.github/workflows/soul-mesh-ci.yml'
+      - 'lib/soul-mesh/**'
+      - 'lib/soul-core/N06LearningStructuralGate*'
+      - 'lib/soul-core/N06TrainingPermit*'
+      - 'lib/soul-core/N06Ravana*'
+      - 'lib/soul-core/N06ContextRanking*'
+      - 'integrations/ravana-reflection/**'
+      - 'integrations/cognitive-workspace-ranking/**'
+      - 'integrations/soul-upstream/ravana'
+      - 'integrations/soul-upstream/cognitive-workspace'
+      - 'lib/sara/SARAClient.ts'
+      - 'lib/sara/SaraMeshRouting.ts'
+      - 'scripts/n06-native-ci-loader.mjs'
 
 permissions:
   contents: read
@@ -28,6 +41,102 @@ jobs:
           node-version: '24'
       - name: Test SARA Mesh runtime boundary (injected sender, no provider)
         run: node --test lib/sara/SaraMeshRuntimeBoundary.test.mjs
+
+  n06-native-circulation-boundary:
+    name: N06 native local circulation and exact training permit boundaries
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test existing local native mechanisms and signed fixture boundaries
+        env:
+          TEST_NUCLEUS: N06
+        run: >-
+          node --experimental-transform-types --import ./scripts/n06-native-ci-loader.mjs --test
+          lib/soul-mesh/N01CirculationReceiver.test.ts
+          lib/soul-mesh/OriginCirculation.test.ts
+          lib/soul-mesh/LogicalOrigin.test.ts
+          lib/soul-mesh/SandhiObservation.test.ts
+          lib/soul-mesh/SoulMeshHmac.test.ts
+          lib/soul-mesh/N06FederatedCapacity.test.ts
+          lib/soul-mesh/N06FederatedCirculation.test.ts
+          lib/soul-core/N06LearningStructuralGate.test.ts
+          lib/soul-core/N06TrainingPermit.test.ts
+
+  n06-recovered-source-boundary:
+    name: N06 recovered source mechanisms and current guard classification
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test disabled/unavailable and forged ranking configurations
+        run: node --experimental-transform-types --import ./scripts/n06-native-ci-loader.mjs --test lib/soul-core/N06ContextRanking.test.ts
+      - name: Verify existing immutable source gitlinks
+        run: |
+          test "$(git ls-tree HEAD integrations/soul-upstream/ravana | awk '{print $3}')" = "c5d5095b2f918657b9261a6b958e2f4f013305cb"
+          test "$(git ls-tree HEAD integrations/soul-upstream/cognitive-workspace | awk '{print $3}')" = "6740fc3b69a842ccc49663ac6c371600d0d9fc2e"
+      - name: Checkout only pinned Ravana source
+        uses: actions/checkout@v4
+        with:
+          repository: opensource-syndicate/ravana
+          ref: c5d5095b2f918657b9261a6b958e2f4f013305cb
+          path: integrations/soul-upstream/ravana
+          sparse-checkout: modules
+          persist-credentials: false
+      - name: Checkout only pinned Cognitive Workspace source
+        uses: actions/checkout@v4
+        with:
+          repository: tao-hpu/cognitive-workspace
+          ref: 6740fc3b69a842ccc49663ac6c371600d0d9fc2e
+          path: integrations/soul-upstream/cognitive-workspace
+          sparse-checkout: cognitive_workspace_poc.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Exercise source-derived Ravana aggregation and current guard classification
+        env:
+          SOUL_N06_RAVANA_CURRENT_NATIVE: 'true'
+          N06_RAVANA_PYTHON: /usr/bin/python3
+          N06_RAVANA_BRIDGE: ${{ github.workspace }}/integrations/ravana-reflection/insights.py
+          N06_RAVANA_BRIDGE_SHA256: a5b90986ca3f067219ea9e6d850b4fd7f2d5f9e61cf3a5debd659510a11901c7
+          N06_CW_PYTHON: /usr/bin/python3
+          N06_CW_BRIDGE: ${{ github.workspace }}/integrations/cognitive-workspace-ranking/score.py
+          N06_CW_BRIDGE_SHA256: 82dbb65031506d0b69c2574d10c6961c9a0fc5fa70dc4fe2e0cc0bd398ca31aa
+        run: |
+          node --experimental-transform-types --import ./scripts/n06-native-ci-loader.mjs --test lib/soul-core/N06RavanaCurrent.test.ts
+          node --experimental-transform-types --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { reflectN06Learning } from './lib/soul-core/N06RavanaReflection.ts';
+          import { rankN06Context } from './lib/soul-core/N06ContextRanking.ts';
+          const errors=['N07_ACTION_BOUND_LEARNING_AUTHORIZATION_UNAVAILABLE','N07_NEURAL_SIZE_UNCONFIRMED_OR_MISMATCH','N07_PARAMETERS_AUTH_REQUIRED'];
+          const steps=errors.map(error=>({nucleus:'N07',capability:'neural.learn',status:'blocked',error}));
+          steps.push({nucleus:'N07',capability:'neural.parameters',status:'blocked',error:'fetch failed'});
+          const ravana=await reflectN06Learning(steps,'UNCONFIRMED_DO_NOT_RETRY');
+          assert.equal(ravana.status,'VERIFIED');
+          assert.equal(ravana.guardBlocks,3);
+          assert.equal(ravana.projectedFailures,1);
+          assert.equal(ravana.ambiguousEffects,0);
+          assert.equal(ravana.native.total_failures,1);
+          assert.equal(ravana.effect,'UNCONFIRMED_DO_NOT_RETRY');
+          const rank=await rankN06Context({query:'rede memória temporal',topK:2,candidates:[
+            {id:'wall',content:'parede'},{id:'full',content:'rede memória'},{id:'partial',content:'rede neural'},{id:'none',content:'culinária'}
+          ]},'source-local-recheck');
+          assert.equal(rank.status,'VERIFIED');
+          assert.deepEqual(rank.selectedIds,['full','partial']);
+          assert.deepEqual(rank.ranked.map(x=>x.id),['full','partial','wall','none']);
+          assert.equal(rank.ranked.find(x=>x.id==='wall').relation,'SUBSTRING_ONLY_UNCONFIRMED');
+          assert.equal(rank.readOnly,true);
+          console.log(JSON.stringify({scope:'ACTUAL_N06_PINNED_SOURCE_RECOVERY_RECHECK',ravana:{guardBlocks:ravana.guardBlocks,projectedFailures:ravana.projectedFailures,native:ravana.native,sourcePin:ravana.sourcePin},cognitiveWorkspace:{selectedIds:rank.selectedIds,ranked:rank.ranked.map(x=>({id:x.id,score:x.nativeScore,relation:x.relation})),sourcePin:rank.sourcePin},externalServiceUsed:false,trainingExecuted:false}));
+          JS
 
   verify:
     if: github.event_name == 'workflow_dispatch'
